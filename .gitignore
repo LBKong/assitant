@@ -1,0 +1,16 @@
+# 环境与密钥
+.env
+
+# 向量库持久化目录
+.chroma/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# 系统
+.DS_Store

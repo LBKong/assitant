@@ -1,0 +1,50 @@
+[
+  {
+    "question": "智云数据平台支持哪些数据库类型？",
+    "relevant_sources": ["01_产品介绍.md"]
+  },
+  {
+    "question": "专业版每月多少钱？",
+    "relevant_sources": ["01_产品介绍.md", "02_常见问题FAQ.md"]
+  },
+  {
+    "question": "基础版可以接几个数据源？",
+    "relevant_sources": ["01_产品介绍.md", "02_常见问题FAQ.md"]
+  },
+  {
+    "question": "年付有什么优惠？",
+    "relevant_sources": ["01_产品介绍.md", "02_常见问题FAQ.md"]
+  },
+  {
+    "question": "试用期结束后数据会丢失吗？",
+    "relevant_sources": ["02_常见问题FAQ.md"]
+  },
+  {
+    "question": "升级套餐如何计费？",
+    "relevant_sources": ["02_常见问题FAQ.md"]
+  },
+  {
+    "question": "平台通过了哪些安全认证？",
+    "relevant_sources": ["03_数据安全与合规.md"]
+  },
+  {
+    "question": "数据在传输过程中如何加密？",
+    "relevant_sources": ["03_数据安全与合规.md"]
+  },
+  {
+    "question": "操作审计日志保留多久？",
+    "relevant_sources": ["03_数据安全与合规.md"]
+  },
+  {
+    "question": "私有化部署支持哪个版本？",
+    "relevant_sources": ["01_产品介绍.md"]
+  },
+  {
+    "question": "支持MQTT和OPC UA协议吗？",
+    "relevant_sources": ["01_产品介绍.md", "02_常见问题FAQ.md"]
+  },
+  {
+    "question": "如何申请彻底删除我的数据？",
+    "relevant_sources": ["03_数据安全与合规.md"]
+  }
+]

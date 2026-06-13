@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>企业知识库智能助手 · RAG + Agent</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --ink: #1b2230;
+    --muted: #5b6472;
+    --border: #e4e7ec;
+    --primary: #3b5bdb;      /* 用户气泡 / 主按钮 / 来源 */
+    --primary-weak: #eef1fd;
+    --tool: #0b7285;         /* 工具轨迹（区别于普通内容）*/
+    --tool-weak: #e3f2f4;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    line-height: 1.6;
+  }
+  header {
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    padding: 14px 20px;
+    display: flex; align-items: center; gap: 12px;
+    position: sticky; top: 0; z-index: 5;
+  }
+  header .mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--primary), var(--tool));
+    display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px;
+    flex: none;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header .sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  header .status {
+    margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  header .dot { width: 7px; height: 7px; border-radius: 50%; background: #c4c9d2; }
+  header .dot.ok { background: #2f9e44; }
+
+  main { flex: 1; overflow-y: auto; }
+  .stream { max-width: 820px; margin: 0 auto; padding: 24px 20px 140px; }
+
+  .msg { margin-bottom: 22px; animation: rise .28s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .msg { animation: none; } }
+
+  .role { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .msg.user .bubble {
+    background: var(--primary); color: #fff; padding: 11px 15px; border-radius: 12px 12px 4px 12px;
+    max-width: 86%; margin-left: auto; white-space: pre-wrap;
+  }
+  .msg.user .role { text-align: right; }
+  .bubble.bot {
+    background: var(--surface); border: 1px solid var(--border); padding: 14px 16px;
+    border-radius: 12px 12px 12px 4px; white-space: pre-wrap;
+  }
+
+  /* 工具调用轨迹 —— 本页的标志性元素 */
+  details.trace {
+    margin-bottom: 10px; border: 1px solid var(--tool-weak); border-radius: 10px;
+    background: var(--tool-weak); overflow: hidden;
+  }
+  details.trace > summary {
+    cursor: pointer; list-style: none; padding: 8px 12px;
+    font-family: var(--mono); font-size: 12px; color: var(--tool); font-weight: 600;
+    display: flex; align-items: center; gap: 8px;
+  }
+  details.trace > summary::-webkit-details-marker { display: none; }
+  details.trace > summary .chev { transition: transform .2s; }
+  details.trace[open] > summary .chev { transform: rotate(90deg); }
+  .step { padding: 8px 12px; border-top: 1px solid #d2e7ea; background: #f4fafb; }
+  .step .head { font-family: var(--mono); font-size: 12px; color: var(--tool); }
+  .step .args { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin: 3px 0; word-break: break-all; }
+  .step .res { font-size: 12px; color: #41525e; max-height: 78px; overflow: auto; background: #fff; border: 1px solid #e0eef0; border-radius: 6px; padding: 6px 8px; margin-top: 4px; white-space: pre-wrap; }
+
+  .sources { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sources .lbl { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .chip {
+    font-family: var(--mono); font-size: 11.5px; color: var(--primary); background: var(--primary-weak);
+    border: 1px solid #dbe2fb; border-radius: 999px; padding: 3px 10px; cursor: pointer;
+  }
+  .chip:hover { background: #e3e8fc; }
+  .snippet { margin-top: 8px; font-size: 12.5px; color: var(--muted); border-left: 2px solid var(--border); padding: 2px 0 2px 10px; display: none; }
+
+  .thinking { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 13px; }
+  .thinking i { width: 6px; height: 6px; border-radius: 50%; background: var(--tool); display: inline-block; animation: blink 1.2s infinite both; }
+  .thinking i:nth-child(2) { animation-delay: .2s; } .thinking i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100% { opacity: .25; } 40% { opacity: 1; } }
+
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .examples button {
+    font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--border); border-radius: 999px; padding: 7px 13px; cursor: pointer;
+  }
+  .examples button:hover { border-color: var(--primary); color: var(--primary); }
+  .hello { color: var(--muted); font-size: 14px; margin: 6px 0 14px; }
+
+  .composer {
+    position: fixed; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, var(--bg) 70%, transparent);
+    padding: 14px 20px 18px;
+  }
+  .composer .box {
+    max-width: 820px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 8px 8px 14px;
+    box-shadow: 0 6px 24px rgba(27,34,48,.06);
+  }
+  .composer textarea {
+    flex: 1; border: none; outline: none; resize: none; font: inherit; font-size: 14.5px; line-height: 1.5;
+    max-height: 140px; background: transparent; color: var(--ink); padding: 6px 0;
+  }
+  .composer button.send {
+    flex: none; border: none; background: var(--primary); color: #fff; border-radius: 10px;
+    width: 40px; height: 40px; cursor: pointer; font-size: 17px; display: grid; place-items: center;
+  }
+  .composer button.send:disabled { opacity: .45; cursor: default; }
+  .composer .hint { max-width: 820px; margin: 8px auto 0; font-size: 11.5px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="mark">知</div>
+    <div>
+      <h1>企业知识库智能助手</h1>
+      <div class="sub">RAG + Agent · 检索增强 · 自主工具调用</div>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">连接中…</span></div>
+  </header>
+
+  <main>
+    <div class="stream" id="stream">
+      <div class="hello">问我关于知识库的问题。助手会自主决定是否检索知识库、是否调用计算器等工具，并标注答案来源。</div>
+      <div class="examples" id="examples">
+        <button>智云数据平台支持哪些数据源？</button>
+        <button>专业版和基础版有什么区别？</button>
+        <button>买 5 个专业版席位用一年，一共多少钱？</button>
+        <button>你们的数据存储符合哪些合规要求？</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="composer">
+    <div class="box">
+      <textarea id="input" rows="1" placeholder="输入问题，Enter 发送，Shift+Enter 换行"></textarea>
+      <button class="send" id="send" title="发送">↑</button>
+    </div>
+    <div class="hint">答案由大模型基于检索资料生成，请对关键信息自行核实。</div>
+  </div>
+
+<script>
+const API = location.origin;
+const stream = document.getElementById('input');
+const $stream = document.getElementById('stream');
+const $input = document.getElementById('input');
+const $send = document.getElementById('send');
+const history = [];
+
+function esc(s){ return (s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+async function health(){
+  try{
+    const r = await fetch(API + '/api/health'); const d = await r.json();
+    if(d.status === 'ok'){
+      document.getElementById('dot').classList.add('ok');
+      document.getElementById('status').textContent = `知识库 ${d.chunks_in_store} 段 · ${d.model}`;
+    } else {
+      document.getElementById('status').textContent = '服务异常：' + (d.error||'');
+    }
+  }catch(e){ document.getElementById('status').textContent = '后端未连接'; }
+}
+
+function addUser(text){
+  const el = document.createElement('div');
+  el.className = 'msg user';
+  el.innerHTML = `<div class="role">你</div><div class="bubble">${esc(text)}</div>`;
+  $stream.appendChild(el); scroll();
+}
+
+function addThinking(){
+  const el = document.createElement('div');
+  el.className = 'msg bot'; el.id = 'pending';
+  el.innerHTML = `<div class="role">助手</div><div class="bubble bot"><span class="thinking">检索与思考中<i></i><i></i><i></i></span></div>`;
+  $stream.appendChild(el); scroll();
+}
+
+function renderTrace(steps){
+  if(!steps || !steps.length) return '';
+  const rows = steps.map(s => `
+    <div class="step">
+      <div class="head">→ ${esc(s.tool)}</div>
+      <div class="args">参数: ${esc(JSON.stringify(s.arguments))}</div>
+      <div class="res">${esc(s.result_preview)}</div>
+    </div>`).join('');
+  return `<details class="trace"><summary><span class="chev">▸</span>工具调用轨迹 · ${steps.length} 步</summary>${rows}</details>`;
+}
+
+function renderSources(sources){
+  if(!sources || !sources.length) return '';
+  const chips = sources.map((s,i) =>
+    `<span class="chip" data-snip="${esc(s.snippet)}">来源${i+1} · ${esc(s.source)} · ${(s.score*100|0)}%</span>`
+  ).join('');
+  return `<div class="sources"><span class="lbl">依据</span>${chips}</div><div class="snippet" id="snip"></div>`;
+}
+
+function replacePending(data){
+  const el = document.getElementById('pending'); if(!el) return;
+  el.removeAttribute('id');
+  el.innerHTML = `<div class="role">助手</div>` +
+    renderTrace(data.steps) +
+    `<div class="bubble bot">${esc(data.answer)}</div>` +
+    renderSources(data.sources);
+  el.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+    const snip = el.querySelector('#snip');
+    snip.style.display = 'block'; snip.textContent = '“' + c.dataset.snip + '…”';
+  }));
+  scroll();
+}
+
+function scroll(){ window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }
+
+async function ask(text){
+  if(!text.trim()) return;
+  $send.disabled = true;
+  const ex = document.getElementById('examples'); if(ex) ex.remove();
+  const hello = document.querySelector('.hello'); if(hello) hello.remove();
+  addUser(text); addThinking();
+  try{
+    const r = await fetch(API + '/api/chat', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ question: text, history })
+    });
+    if(!r.ok){ throw new Error('HTTP ' + r.status + ' ' + (await r.text())); }
+    const data = await r.json();
+    replacePending(data);
+    history.push({role:'user', content:text}, {role:'assistant', content:data.answer});
+  }catch(e){
+    const el = document.getElementById('pending');
+    if(el){ el.removeAttribute('id'); el.innerHTML = `<div class="role">助手</div><div class="bubble bot">请求失败：${esc(e.message)}。请确认后端已启动、并已完成文档索引（python -m scripts.ingest_docs）。</div>`; }
+  }finally{ $send.disabled = false; $input.focus(); }
+}
+
+$send.addEventListener('click', () => { const t = $input.value; $input.value=''; autosize(); ask(t); });
+$input.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); const t = $input.value; $input.value=''; autosize(); ask(t); }
+});
+function autosize(){ $input.style.height = 'auto'; $input.style.height = Math.min($input.scrollHeight, 140) + 'px'; }
+$input.addEventListener('input', autosize);
+document.getElementById('examples').addEventListener('click', e => { if(e.target.tagName==='BUTTON') ask(e.target.textContent); });
+
+health();
+$input.focus();
+</script>
+</body>
+</html>
